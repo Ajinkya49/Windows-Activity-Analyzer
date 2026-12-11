@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WinSec Triage — Windows Security Event Log Triage Tool</title>
+    <meta
+      name="description"
+      content="Educational browser-based Windows Security Event Log Triage Tool that parses Event Viewer CSV exports locally and teaches SOC event correlation."
+    />
+    <meta property="og:title" content="WinSec Triage — Windows Security Event Log Triage Tool" />
+    <meta
+      property="og:description"
+      content="Educational browser-based Windows Security Event Log Triage Tool that parses Event Viewer CSV exports locally and teaches SOC event correlation."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <header class="site-header">
+      <div class="header-inner">
+        <a href="#overview" class="brand-wordmark">WinSec Triage</a>
+
+        <nav class="main-nav" aria-label="Primary navigation">
+          <a href="#overview" class="nav-link">Overview</a>
+          <a href="#dashboard" class="nav-link">Dashboard</a>
+          <a href="#soc-guide" class="nav-link">SOC Guide</a>
+          <a href="#event-reference" class="nav-link">Event Reference</a>
+        </nav>
+
+        <div class="header-actions">
+          <button type="button" id="header-upload-btn" class="btn-primary">
+            Upload CSV
+          </button>
+        </div>
+      </div>
+      <div class="scroll-progress-track" aria-hidden="true">
+        <div id="scroll-progress-bar" class="scroll-progress-bar"></div>
+      </div>
+    </header>
+
+    <main id="main-content" class="page-container">
+      <!-- Overview & Privacy / Upload Workspace -->
+      <section id="overview" class="section-block chapter-section" data-chapter="overview" aria-labelledby="hero-heading">
+        <div class="hero-backdrop-grid" aria-hidden="true"></div>
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <p class="hero-subtitle">01 · Windows Security Event Log Triage Tool</p>
+            <h1 id="hero-heading" class="hero-title">
+              Learn how SOC analysts triage and correlate Windows security logs.
+            </h1>
+            <p class="hero-lead">
+              Upload a Windows Event Viewer CSV export or load one of the built-in demo scenarios.
+              Explore how individual events combine into investigative stories—with benign
+              explanations and clear next steps for every finding.
+            </p>
+
+            <div class="privacy-notice" role="region" aria-label="Privacy guarantee">
+              <div class="notice-heading-row">
+                <svg class="icon-sm icon-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                  <path d="m9 12 2 2 4-4" />
+                </svg>
+                <strong class="notice-title">Local Browser Analysis Only</strong>
+              </div>
+              <p class="notice-text">
+                Your Windows security logs are analysed locally in your browser. Files are not
+                uploaded or transmitted anywhere.
+              </p>
+            </div>
+
+            <div class="disclaimer-box" role="note" aria-label="Educational disclaimer">
+              <p>
+                <strong>Educational SOC triage tool.</strong> Findings indicate activity that may
+                deserve investigation and do not prove malicious behaviour.
+              </p>
+              <p>Only analyse logs from systems you own or are authorised to investigate.</p>
+            </div>
+          </div>
+
+          <div class="ingest-panel">
+            <div
+              id="drop-zone"
+              class="drop-zone"
+              role="region"
+              aria-label="CSV file upload"
+              tabindex="0"
+            >
+              <input
+                type="file"
+                id="csv-file-input"
+                accept=".csv,text/csv"
+                class="sr-only"
+                aria-label="Choose Windows Event Viewer CSV file"
+              />
+              <svg class="icon-lg icon-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+              <h2 class="drop-title">Drop Event Viewer CSV here</h2>
+              <p class="drop-help">
+                Supports Windows Event Viewer CSV exports (Version 1 does not parse raw .evtx files).
+              </p>
+              <div class="drop-actions">
+                <button type="button" id="browse-file-btn" class="btn-primary">
+                  Choose CSV File
+                </button>
+                <button type="button" id="clear-data-btn" class="btn-secondary" hidden>
+                  Clear Loaded Data
+                </button>
+              </div>
+              <p id="file-status-line" class="file-status-line" aria-live="polite">
+                No file loaded yet. Upload a CSV or choose a demo dataset below.
+              </p>
+            </div>
+
+            <div class="demo-bar" aria-label="Demo datasets">
+              <div class="demo-bar-header">
+                <h2 class="panel-subheading">Demo Data</h2>
+                <span class="meta-text">Fictional safe lab datasets for demonstrations</span>
+              </div>
+              <div class="demo-buttons-grid">
+                <button type="button" class="btn-demo" data-sample="normal">
+                  Load Normal Sample
+                </button>
+                <button type="button" class="btn-demo" data-sample="password-guessing">
+                  Load Password Guessing Sample
+                </button>
+                <button type="button" class="btn-demo" data-sample="privilege-escalation">
+                  Load Privilege Escalation Sample
+                </button>
+                <button type="button" class="btn-demo" data-sample="mixed-soc">
+                  Load Mixed SOC Sample
+                </button>
+              </div>
+            </div>
+
+            <div id="parse-error-banner" class="error-banner" role="alert" hidden></div>
+            <div id="parse-warning-banner" class="warning-banner" role="status" hidden></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Configurable Triage Thresholds -->
+      <section class="section-block settings-strip" aria-labelledby="settings-heading">
+        <div class="settings-header">
+          <div>
+            <h2 id="settings-heading" class="section-title-sm">Detection Threshold Settings</h2>
+            <p class="muted-note">
+              Security thresholds vary by environment. These values are educational defaults rather
+              than universal SOC detection rules.
+            </p>
+          </div>
+          <button type="button" id="reset-settings-btn" class="btn-secondary">
+            Reset Defaults
+          </button>
+        </div>
+
+        <form id="settings-form" class="settings-controls" novalidate>
+          <div class="control-field">
+            <label for="failed-threshold-input" class="field-label">
+              Failed login threshold (Event ID 4625)
+            </label>
+            <div class="input-row">
+              <input
+                type="number"
+                id="failed-threshold-input"
+                min="2"
+                max="100"
+                step="1"
+                value="5"
+                class="text-input num-input"
+              />
+              <span class="unit-text">attempts per account</span>
+            </div>
+          </div>
+
+          <div class="control-field">
+            <label for="time-window-input" class="field-label">
+              Failed login time window (when timestamps parse)
+            </label>
+            <div class="input-row">
+              <input
+                type="number"
+                id="time-window-input"
+                min="1"
+                max="1440"
+                step="1"
+                value="10"
+                class="text-input num-input"
+              />
+              <span class="unit-text">minutes (0 = full dataset)</span>
+            </div>
+          </div>
+
+          <div class="control-field control-apply">
+            <button type="submit" id="apply-settings-btn" class="btn-secondary">
+              Re-run Analysis
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Triage Dashboard & Results -->
+      <section id="dashboard" class="section-block chapter-section" data-chapter="dashboard" aria-labelledby="dashboard-heading">
+        <div class="section-header-row">
+          <div>
+            <p class="chapter-kicker">02 · Live Triage Workbench</p>
+            <h2 id="dashboard-heading" class="section-title">SOC Triage Dashboard</h2>
+            <p id="dashboard-subtitle" class="muted-note">
+              Load a CSV export or demo dataset to generate metrics, correlated findings, and an
+              event timeline.
+            </p>
+          </div>
+          <div id="dataset-meta-summary" class="meta-line" aria-live="polite"></div>
+        </div>
+
+        <!-- Empty State before data is loaded -->
+        <div id="empty-state" class="empty-state">
+          <h3 class="empty-title">Ready to analyse Windows Security events</h3>
+          <p class="empty-copy">
+            Choose one of the Demo Data buttons above to walk through normal activity, password
+            guessing, privilege escalation, or mixed SOC activity, or upload your own Event Viewer
+            CSV export.
+          </p>
+          <button type="button" id="empty-load-demo-btn" class="btn-primary">
+            Load Mixed SOC Sample
+          </button>
+        </div>
+
+        <!-- Populated Results Container -->
+        <div id="results-container" hidden>
+          <!-- KPI Grid -->
+          <div class="kpi-grid" aria-label="Event summary metrics">
+            <div class="kpi-card">
+              <span class="kpi-label">Total Events</span>
+              <span id="kpi-total" class="kpi-value tabular-nums">0</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Successful Logons (4624)</span>
+              <span id="kpi-4624" class="kpi-value tabular-nums">0</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Failed Logons (4625)</span>
+              <span id="kpi-4625" class="kpi-value tabular-nums">0</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Accounts Created (4720)</span>
+              <span id="kpi-4720" class="kpi-value tabular-nums">0</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Privilege Changes (4728/4732)</span>
+              <span id="kpi-priv" class="kpi-value tabular-nums">0</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Log Cleared (1102)</span>
+              <span id="kpi-1102" class="kpi-value tabular-nums">0</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Process Created (4688)</span>
+              <span id="kpi-4688" class="kpi-value tabular-nums">0</span>
+            </div>
+            <div class="kpi-card kpi-card-highlight">
+              <span class="kpi-label">Events Requiring Investigation</span>
+              <span id="kpi-investigate" class="kpi-value tabular-nums">0</span>
+            </div>
+          </div>
+
+          <!-- Breakdown Grids: Top Accounts, Top Failed Logins, Common Event IDs, Timeline -->
+          <div class="analytics-grid">
+            <div class="panel-box">
+              <h3 class="panel-title">Top Accounts by Event Count</h3>
+              <div id="top-accounts-list" class="stat-list"></div>
+            </div>
+
+            <div class="panel-box">
+              <h3 class="panel-title">Top Accounts with Failed Logins</h3>
+              <div id="top-failed-list" class="stat-list"></div>
+            </div>
+
+            <div class="panel-box">
+              <h3 class="panel-title">Most Common Event IDs</h3>
+              <div id="top-events-list" class="stat-list"></div>
+            </div>
+          </div>
+
+          <!-- Administrative / Privilege Activity Summary (Rule 5) -->
+          <section
+            id="admin-summary-section"
+            class="panel-box admin-summary-box"
+            aria-labelledby="admin-summary-heading"
+            hidden
+          >
+            <div class="panel-header-inline">
+              <div>
+                <h3 id="admin-summary-heading" class="panel-title">
+                  Administrative / Privilege Activity
+                </h3>
+                <p class="muted-note">
+                  Summary of account creation, privileged group changes, service installations, and
+                  audit-log clearing in this dataset. Events are grouped for visibility without
+                  assuming unrelated users are connected.
+                </p>
+              </div>
+              <span id="admin-summary-count" class="meta-text tabular-nums"></span>
+            </div>
+            <div id="admin-summary-list" class="admin-activity-list"></div>
+          </section>
+
+          <!-- Filters Toolbar -->
+          <section class="panel-box filter-panel" aria-label="Filter findings and events">
+            <div class="filter-panel-header">
+              <h3 class="panel-title">Filter Findings and Events</h3>
+              <button type="button" id="clear-filters-btn" class="btn-secondary">
+                Clear Filters
+              </button>
+            </div>
+
+            <div class="filters-grid">
+              <div class="control-field">
+                <label for="search-input" class="field-label">Search</label>
+                <input
+                  type="search"
+                  id="search-input"
+                  placeholder="Search account, IP, Event ID, message..."
+                  class="text-input"
+                />
+              </div>
+
+              <div class="control-field">
+                <label for="filter-severity" class="field-label">Severity</label>
+                <select id="filter-severity" class="text-input">
+                  <option value="all">All Severities</option>
+                  <option value="High">High</option>
+                  <option value="Medium">Medium</option>
+                  <option value="Low">Low</option>
+                  <option value="Informational">Informational</option>
+                </select>
+              </div>
+
+              <div class="control-field">
+                <label for="filter-event-id" class="field-label">Event ID</label>
+                <select id="filter-event-id" class="text-input">
+                  <option value="all">All Event IDs</option>
+                </select>
+              </div>
+
+              <div class="control-field">
+                <label for="filter-account" class="field-label">Account</label>
+                <select id="filter-account" class="text-input">
+                  <option value="all">All Accounts</option>
+                </select>
+              </div>
+
+              <div class="control-field">
+                <label for="filter-ip" class="field-label">Source IP</label>
+                <select id="filter-ip" class="text-input">
+                  <option value="all">All Source IPs</option>
+                </select>
+              </div>
+
+              <div class="control-field">
+                <label for="filter-event-type" class="field-label">Event Type</label>
+                <select id="filter-event-type" class="text-input">
+                  <option value="all">All Event Types</option>
+                  <option value="Authentication">Authentication</option>
+                  <option value="Account Management">Account Management</option>
+                  <option value="Privilege / Group">Privilege / Group</option>
+                  <option value="Audit Policy / Log">Audit Policy / Log</option>
+                  <option value="Process Execution">Process Execution</option>
+                  <option value="PowerShell">PowerShell</option>
+                  <option value="Service Installation">Service Installation</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+            </div>
+          </section>
+
+          <!-- Correlated Findings & Alerts -->
+          <section class="findings-section" aria-labelledby="findings-heading">
+            <div class="section-header-row">
+              <div>
+                <h3 id="findings-heading" class="section-title-sm">
+                  Triage Findings &amp; Correlated Alerts
+                </h3>
+                <p class="muted-note">
+                  Findings are ordered by investigative priority and explainable investigation score
+                  (not a probability of compromise).
+                </p>
+              </div>
+              <span id="findings-count-label" class="meta-text tabular-nums"></span>
+            </div>
+
+            <div id="findings-list" class="findings-list"></div>
+          </section>
+
+          <!-- Noteworthy Activity Timeline -->
+          <section class="panel-box" aria-labelledby="timeline-heading">
+            <div class="panel-header-inline">
+              <div>
+                <h3 id="timeline-heading" class="panel-title">
+                  Timeline of Noteworthy Activity
+                </h3>
+                <p id="timeline-note" class="muted-note">
+                  Chronological view of authentication anomalies, account changes, privilege changes,
+                  and log-clearing activity.
+                </p>
+              </div>
+              <span id="timeline-count" class="meta-text tabular-nums"></span>
+            </div>
+            <div id="timeline-list" class="timeline-list"></div>
+          </section>
+
+          <!-- Parsed Event Log Explorer Table -->
+          <section class="panel-box" aria-labelledby="events-table-heading">
+            <div class="panel-header-inline">
+              <div>
+                <h3 id="events-table-heading" class="panel-title">Parsed Event Log Entries</h3>
+                <p class="muted-note">
+                  Click any row to inspect extracted fields and full unexecuted event details.
+                </p>
+              </div>
+              <span id="table-count-label" class="meta-text tabular-nums"></span>
+            </div>
+
+            <div class="table-scroll">
+              <table class="events-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Row</th>
+                    <th scope="col">Timestamp</th>
+                    <th scope="col">Event ID</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Severity</th>
+                    <th scope="col">Account</th>
+                    <th scope="col">Source IP / Workstation</th>
+                    <th scope="col">Summary</th>
+                  </tr>
+                </thead>
+                <tbody id="events-table-body"></tbody>
+              </table>
+            </div>
+
+            <div id="event-detail-drawer" class="detail-drawer" hidden>
+              <div class="detail-drawer-header">
+                <h4 id="detail-drawer-title" class="panel-title">Event Details</h4>
+                <button type="button" id="close-detail-btn" class="btn-secondary">Close</button>
+              </div>
+              <div id="detail-drawer-body" class="detail-drawer-body"></div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- Educational Section: Windows Event Viewer Export Instructions -->
+      <section class="section-block" aria-labelledby="export-guide-heading">
+        <div class="panel-box">
+          <h2 id="export-guide-heading" class="section-title-sm">
+            How to Export Windows Event Logs for Triage
+          </h2>
+          <div class="two-col-guide">
+            <div>
+              <h3 class="guide-subheading">Option A: Windows Event Viewer</h3>
+              <ol class="numbered-list">
+                <li>Open <strong>Windows Event Viewer</strong> (<code>eventvwr.msc</code>).</li>
+                <li>Navigate to <strong>Windows Logs → Security</strong>.</li>
+                <li>
+                  Use <strong>Filter Current Log…</strong> on the right pane to narrow down Event
+                  IDs (for example: <code>4624, 4625, 4688, 4720, 4726, 4728, 4732, 1102</code>) or
+                  a specific time range.
+                </li>
+                <li>
+                  Click <strong>Save All Events As…</strong> (or <strong>Save Filtered Log File As…</strong>),
+                  change <strong>Save as type</strong> to <strong>CSV (Comma Separated) (*.csv)</strong>,
+                  and save the file.
+                </li>
+                <li>Upload that CSV into this tool.</li>
+              </ol>
+            </div>
+            <div>
+              <h3 class="guide-subheading">Option B: Built-in PowerShell Export (Reliable Columns)</h3>
+              <p class="muted-note">
+                Some Windows configurations omit detailed message text in GUI CSV exports. You can
+                export clean CSV columns using built-in Windows PowerShell without installing
+                anything:
+              </p>
+              <pre class="code-block"><code>Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4624,4625,4688,4720,4726,4728,4732,1102} -MaxEvents 500 |
+  Select-Object TimeCreated, Id, LevelDisplayName, ProviderName, MachineName, Message |
+  Export-Csv -Path .\security-events.csv -NoTypeInformation -Encoding UTF8</code></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Educational Section: How to Think Like a SOC Analyst (Scroll-Craft Split Stage) -->
+      <section id="soc-guide" class="section-block chapter-section" data-chapter="soc-guide" aria-labelledby="soc-guide-heading">
+        <div class="section-header-row">
+          <div>
+            <p class="chapter-kicker">03 · Analyst Mindset</p>
+            <h2 id="soc-guide-heading" class="section-title">How to Think Like a SOC Analyst</h2>
+            <p class="muted-note">
+              Scroll through the 8-step triage mindset—or select any step—to watch how isolated log
+              lines connect into a correlated investigation story.
+            </p>
+          </div>
+        </div>
+
+        <div class="key-takeaways-banner">
+          <p>
+            <strong>Key Principle 1:</strong> One security event rarely tells the entire story.
+            Analysts build context by correlating multiple events.
+          </p>
+          <p>
+            <strong>Key Principle 2:</strong> A detection is a reason to investigate, not proof that
+            an attacker is present.
+          </p>
+        </div>
+
+        <div class="soc-split-stage">
+          <aside class="soc-sticky-stage" aria-label="Interactive correlation walk-through visual">
+            <div class="stage-card">
+              <div class="stage-header">
+                <span id="stage-step-label" class="stage-step-label tabular-nums">Step 01 of 08</span>
+                <span id="stage-phase-label" class="stage-phase-label">Signal Triage</span>
+              </div>
+              <h3 id="stage-title" class="stage-title">Start with the single event</h3>
+              <p id="stage-summary" class="stage-summary">
+                An isolated Event ID 4625 shows one failed logon—useful, but not enough to judge intent.
+              </p>
+
+              <div class="correlation-diagram" aria-hidden="true">
+                <div id="diag-node-1" class="diag-node is-active">
+                  <span class="diag-id tabular-nums">4625</span>
+                  <span class="diag-name">Failed Logon</span>
+                </div>
+                <div id="diag-link-1" class="diag-connector"></div>
+                <div id="diag-node-2" class="diag-node">
+                  <span class="diag-id tabular-nums">Context</span>
+                  <span class="diag-name">jsmith · 192.168.50.77</span>
+                </div>
+                <div id="diag-link-2" class="diag-connector"></div>
+                <div id="diag-node-3" class="diag-node">
+                  <span class="diag-id tabular-nums">4625 × N → 4624</span>
+                  <span class="diag-name">Correlated Sequence</span>
+                </div>
+                <div id="diag-link-3" class="diag-connector"></div>
+                <div id="diag-node-4" class="diag-node">
+                  <span class="diag-id tabular-nums">Decision</span>
+                  <span class="diag-name">Verify &amp; Escalate</span>
+                </div>
+              </div>
+
+              <div class="stage-controls" role="group" aria-label="Walk-through step controls">
+                <button type="button" id="stage-prev-btn" class="btn-secondary">Previous</button>
+                <button type="button" id="stage-next-btn" class="btn-secondary">Next Step</button>
+              </div>
+            </div>
+          </aside>
+
+          <ol class="workflow-rail" id="workflow-rail">
+            <li class="workflow-step is-active" data-step="1" tabindex="0">
+              <span class="step-index tabular-nums">01</span>
+              <h3 class="step-title">Identify the event</h3>
+              <p class="step-desc">
+                Note the Event ID and what Windows action it records (for example, logon failure vs.
+                group membership change).
+              </p>
+            </li>
+            <li class="workflow-step" data-step="2" tabindex="0">
+              <span class="step-index tabular-nums">02</span>
+              <h3 class="step-title">Understand what happened</h3>
+              <p class="step-desc">
+                Read the event details: logon type, command line, target group name, or failure reason.
+              </p>
+            </li>
+            <li class="workflow-step" data-step="3" tabindex="0">
+              <span class="step-index tabular-nums">03</span>
+              <h3 class="step-title">Identify the affected user or system</h3>
+              <p class="step-desc">
+                Pin down the target account, caller/actor account, workstation name, and source IP.
+              </p>
+            </li>
+            <li class="workflow-step" data-step="4" tabindex="0">
+              <span class="step-index tabular-nums">04</span>
+              <h3 class="step-title">Determine whether activity is expected</h3>
+              <p class="step-desc">
+                Consider normal explanations first: mistyped passwords, expired service credentials, or
+                planned IT maintenance.
+              </p>
+            </li>
+            <li class="workflow-step" data-step="5" tabindex="0">
+              <span class="step-index tabular-nums">05</span>
+              <h3 class="step-title">Look for related events</h3>
+              <p class="step-desc">
+                Check what happened immediately before and after for the same user, IP, or host.
+              </p>
+            </li>
+            <li class="workflow-step" data-step="6" tabindex="0">
+              <span class="step-index tabular-nums">06</span>
+              <h3 class="step-title">Correlate authentication and privilege activity</h3>
+              <p class="step-desc">
+                Pay closer attention when failed logons lead to success, or new accounts receive
+                admin rights.
+              </p>
+            </li>
+            <li class="workflow-step" data-step="7" tabindex="0">
+              <span class="step-index tabular-nums">07</span>
+              <h3 class="step-title">Gather additional evidence</h3>
+              <p class="step-desc">
+                Verify with the user, change tickets, MFA logs, VPN logs, or endpoint telemetry.
+              </p>
+            </li>
+            <li class="workflow-step" data-step="8" tabindex="0">
+              <span class="step-index tabular-nums">08</span>
+              <h3 class="step-title">Decide whether escalation is required</h3>
+              <p class="step-desc">
+                Document your facts clearly and escalate if the activity cannot be explained or
+                authorised.
+              </p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- Educational Section: Beginner Event ID Reference -->
+      <section id="event-reference" class="section-block chapter-section" data-chapter="event-reference" aria-labelledby="reference-heading">
+        <div class="section-header-row">
+          <div>
+            <p class="chapter-kicker">04 · Reference Guide</p>
+            <h2 id="reference-heading" class="section-title">Beginner Event ID Learning Reference</h2>
+            <p class="muted-note">
+              Core Windows Security, System, and PowerShell Event IDs recognised by this tool.
+            </p>
+          </div>
+        </div>
+
+        <div id="event-reference-grid" class="reference-grid"></div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <p>
+          WinSec Triage · Educational SOC Log Triage Tool · Runs 100% locally in your browser with
+          zero telemetry or external requests.
+        </p>
+        <p class="muted-note">
+          Limitations: CSV exports vary across Windows setups; Event IDs provide investigative
+          context and do not replace an EDR, SIEM, or full forensic review.
+        </p>
+      </div>
+    </footer>
+
+    <script src="./triage-engine.js"></script>
+    <script src="./samples-data.js"></script>
+    <script src="./script.js"></script>
+  </body>
+</html>

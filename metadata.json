@@ -1,0 +1,6 @@
+{
+  "name": "WinSec Triage",
+  "description": "Educational browser-based Windows Security Event Log Triage Tool that parses Event Viewer CSV exports locally and teaches SOC event correlation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
